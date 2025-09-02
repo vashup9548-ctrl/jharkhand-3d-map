@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Jharkhand 3D Map</title>
+  <!-- CesiumJS (CDN) -->
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.118/Build/Cesium/Cesium.js"></script>
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.118/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+  <style>
+    html, body, #cesiumContainer { width:100%; height:100%; margin:0; padding:0; overflow:hidden; }
+    /* Optional: position a small logo or title */
+    .title {
+      position: absolute; top: 12px; left: 12px; z-index: 1;
+      background: rgba(0,0,0,0.45); color: #fff; padding: 6px 10px; border-radius: 8px; font-family: system-ui, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div class="title">Jharkhand 3D Map</div>
+  <div id="cesiumContainer"></div>
+
+  <script>
+    // 1) Required: your Cesium Ion access token (free account)
+    Cesium.Ion.defaultAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiIzZmFhZDM2Mi1iZWM3LTQ5YTItYjNkMS05MjZmOTg0YzJkNDciLCJpZCI6MzM3NTkwLCJpYXQiOjE3NTY4MjA1Mzd9.-zhOJEeNnztCP0y81md8mkwLnFhSl80DRTCUGzuLH-k";
+
+    // 2) Create the viewer (3D globe)
+    const viewer = new Cesium.Viewer("cesiumContainer", {
+      terrainProvider: Cesium.createWorldTerrain(), // 3D terrain from Ion (free plan)
+      animation: false,
+      timeline: false,
+      geocoder: false,
+      baseLayerPicker: true,      // you can switch imagery
+      sceneModePicker: true,
+      navigationHelpButton: false,
+      selectionIndicator: true,
+      infoBox: true,
+      scene3DOnly: true,
+      requestRenderMode: true,    // render only when needed (better perf)
+      maximumRenderTimeChange: Infinity
+    });
+
+    // Keep the default credit/attribution visible (required by providers)
+    viewer.cesiumWidget.creditContainer.style.bottom = "4px";
+
+    // 3) Jharkhand focus (approx center lon/lat + camera height in meters)
+    const jharkhandCenter = { lon: 85.5, lat: 23.6, height: 800000 };
+
+    // 4) Load the Jharkhand boundary GeoJSON
+    const GEOJSON_URL = "./jharkhand.geojson"; // or a full https URL you control
+
+    Cesium.GeoJsonDataSource.load(GEOJSON_URL, {
+      clampToGround: true,       // hugs the terrain
+    }).then((ds) => {
+      viewer.dataSources.add(ds);
+
+      // Style polygons/lines in the GeoJSON
+      const entities = ds.entities.values;
+      for (let i = 0; i < entities.length; i++) {
+        const e = entities[i];
+
+        if (e.polygon) {
+          e.polygon.material = Cesium.Color.YELLOW.withAlpha(0.25);
+          e.polygon.outline = true;
+          e.polygon.outlineColor = Cesium.Color.YELLOW;
+          e.polygon.outlineWidth = 3.0;
+        }
+        if (e.polyline) {
+          e.polyline.material = new Cesium.ColorMaterialProperty(Cesium.Color.YELLOW);
+          e.polyline.width = 3.0;
+        }
+        // Optional: a name for the InfoBox when clicking
+        if (!e.name) e.name = "Jharkhand";
+      }
+
+      // Fly to the loaded boundary; fallback to center if fit fails
+      viewer.flyTo(ds, { duration: 1.5 }).catch(() => {
+        viewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(jharkhandCenter.lon, jharkhandCenter.lat, jharkhandCenter.height),
+          duration: 1.5
+        });
+      });
+    }).catch((err) => {
+      console.error("Failed to load GeoJSON:", err);
+      // Fallback flyTo center so you still see Jharkhand area
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(jharkhandCenter.lon, jharkhandCenter.lat, jharkhandCenter.height),
+        duration: 1.5
+      });
+    });
+
+    // Optional: enable smooth lighting and atmosphere
+    viewer.scene.globe.enableLighting = true;
+  </script>
+</body>
+</html>
